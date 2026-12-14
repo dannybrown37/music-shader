@@ -14,7 +14,7 @@ import { loadCurrent, saveCurrent, sceneParamsFor } from "./presets.ts";
 import { eventsFromAnalysis, LiveMosaicFeed, MAX_SHAPES, MosaicPlanner, TEXELS_PER_SHAPE } from "./render/mosaic.ts";
 import { castHex } from "./render/cast-colors.ts";
 import { hexToLinear } from "./render/palettes.ts";
-import { QualityGovernor } from "./render/quality.ts";
+import { MIN_SCALE, QualityGovernor } from "./render/quality.ts";
 import { Reactor, sectionParams } from "./render/reactivity.ts";
 import { Renderer, SPECTROGRAM_ROWS } from "./render/renderer.ts";
 import type { SceneFade } from "./render/renderer.ts";
@@ -44,6 +44,7 @@ import type { PosterInfo } from "./ui/overlay.ts";
 
 const SPECTROGRAM_SPAN_SECONDS = 2;
 const MAX_PIXEL_RATIO = 2;
+const INTERACTIONS = ["pointermove", "pointerdown", "keydown"] as const;
 
 /** Where features come from: a pre-analysed file (FeatureSampler) or live input (LiveAnalyzer). */
 interface FeatureSource {
@@ -123,6 +124,12 @@ export class App {
   private readonly fadeReactor = new Reactor();
   /** Scene actually on screen (differs from settings.scene when auto-VJ is on). */
   activeScene = "";
+  /**
+   * Animate the welcome backdrop before any source starts. Off without a GPU, where each frame
+   * blocks input for hundreds of ms (and Lighthouse scores the page on exactly that): the backdrop
+   * is then a low-res still, drawn after the first interaction and redrawn when settings or size change.
+   */
+  animateIdle: boolean;
   private readonly quality = new QualityGovernor(1);
   private readonly spectrogramData = new Float32Array(MEL_BANDS * SPECTROGRAM_ROWS);
   private readonly melodyData = new Float32Array(2 * SPECTROGRAM_ROWS);
@@ -137,6 +144,7 @@ export class App {
   constructor(canvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement) {
     this.settings = loadCurrent() ?? defaultSettings();
     this.renderer = new Renderer(canvas);
+    this.animateIdle = !this.renderer.software;
     this.hud = new Hud(hudCanvas);
     this.applyScene();
     this.player.onEnded = (): void => this.onStatus("Finished");
@@ -441,12 +449,23 @@ export class App {
   }
 
   start(): void {
+    let stillKey = "";
+    // The still costs a long main-thread task, so it waits for the visitor rather than delaying load.
+    let interacted = false;
+    const onInteract = (): void => {
+      interacted = true;
+      for (const type of INTERACTIONS) window.removeEventListener(type, onInteract, true);
+    };
+    for (const type of INTERACTIONS) window.addEventListener(type, onInteract, true);
     const loop = (now: number): void => {
-      if (!this.exporting) {
+      const [w, h] = this.windowSize();
+      const animate = this.animateIdle || this.source() !== null;
+      const key = animate ? "" : `${w}x${h} ${JSON.stringify(this.settings)}`;
+      if (!this.exporting && (animate || (interacted && key !== stillKey))) {
+        stillKey = key;
         const dt = Math.min(0.1, Math.max(0, (now - this.lastFrame) / 1000));
         this.lastFrame = now;
-        const [w, h] = this.windowSize();
-        this.renderer.resize(w, h, this.quality.update(dt, this.settings.look.renderScale));
+        this.renderer.resize(w, h, animate ? this.quality.update(dt, this.settings.look.renderScale) : MIN_SCALE);
         const t = this.live ? this.live.time : this.sampler ? this.player.time : now / 1000;
         if (Math.abs(t - this.lastTime) > 0.5) this.renderer.resetFeedback();
         this.lastTime = t;

@@ -12,6 +12,8 @@ Browser music visualizer: TypeScript + raw WebGL2 + Vite. See README.md, ARCHITE
 - `just smoke`: every scene compiles and draws a frame (headless; needs `just dev`). CI runs it on the build.
 - `just scenes-png [t]`: regenerate the README's `docs/scenes.png` (one labelled still per scene; needs `just dev`).
   Rerun it after adding a scene.
+- `just build && just preview` then `just lighthouse [url] [runs]`: Lighthouse mobile perf, median of N runs.
+  Headless Chrome has no GPU, so the welcome backdrop doesn't animate there (`?backdrop` forces it).
 - Pass args with spaces straight to node (`node tools/shot.ts --track "Name [x].mp3"`): `just` re-splits them.
 
 ## Conventions

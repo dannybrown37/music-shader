@@ -29,6 +29,14 @@ check:
 build:
     npm run build
 
+# Serve the production build on http://127.0.0.1:4173 (run `just build` first)
+preview:
+    npx vite preview --host 127.0.0.1 --port 4173 --strictPort
+
+# Lighthouse mobile performance, N runs, median score (needs `just preview`, or pass the live URL)
+lighthouse url="http://127.0.0.1:4173/" runs="3":
+    node tools/lighthouse.ts "{{url}}" {{runs}}
+
 # Analysis report for one song; add --png out/plot.png [--from 30 --seconds 20] for a strip chart
 analyze file *args:
     node tools/analyze.ts "{{file}}" {{args}}

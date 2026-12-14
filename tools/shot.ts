@@ -14,7 +14,7 @@
  * --ui --live song.wav runs the live-input path with the WAV as a fake microphone (add --hud for meters).
  * --ui --keys TD presses each character as a key (1.5 s apart) before the screenshot;
  *   named keys go in braces: --keys "{Space}4K{ArrowRight}2K".
- * --ui --welcome opens the app with no track (the start screen); --mobile emulates a touch phone
+ * --ui --welcome opens the app with no track (the start screen; ?backdrop animates it despite software GL); --mobile emulates a touch phone
  *   (use --w 390 --h 844); --click "#a,.b" clicks each selector (1 s apart) before the screenshot.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -60,7 +60,7 @@ async function main(): Promise<void> {
     if (values.ui) {
       // The live app: load the track, let the UI settle, capture whatever is on screen.
       const q = new URLSearchParams(
-        values.live ? { live: "mic", scene: values.scene } : values.welcome ? {} : values.video ? { video: values.video, scene: values.scene } : { track: values.track, scene: values.scene },
+        values.live ? { live: "mic", scene: values.scene } : values.welcome ? { backdrop: "1" } : values.video ? { video: values.video, scene: values.scene } : { track: values.track, scene: values.scene },
       );
       if (values.soundtrack) q.set("soundtrack", values.soundtrack);
       if (values.hud) q.set("hud", "1");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { QualityGovernor } from "./quality.ts";
+import { isSoftwareRenderer, QualityGovernor } from "./quality.ts";
 
 function run(g: QualityGovernor, frameSeconds: number, seconds: number, max = 1): number {
   let scale = g.scale;
@@ -55,5 +55,21 @@ describe("QualityGovernor", () => {
     run(g, 1 / 60, 2);
     g.update(0.1, 1);
     expect(run(g, 1 / 60, 2)).toBe(1);
+  });
+});
+
+describe("isSoftwareRenderer", () => {
+  it.each([
+    ["ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)", true],
+    ["Google SwiftShader", true],
+    ["llvmpipe (LLVM 15.0.7, 256 bits)", true],
+    ["ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0, D3D11)", true],
+    ["ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 Direct3D11 vs_5_0 ps_5_0, D3D11)", false],
+    ["Apple GPU", false],
+    ["Adreno (TM) 740", false],
+    ["Mali-G78", false],
+    ["", false],
+  ])("%s → %s", (name, expected) => {
+    expect(isSoftwareRenderer(name)).toBe(expected);
   });
 });

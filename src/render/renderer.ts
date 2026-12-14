@@ -5,6 +5,7 @@ import { createTarget, DataTexture, deleteTarget, FullscreenTriangle, Program } 
 import type { Target, UniformValue } from "./gl.ts";
 import { MAX_SHAPES, TEXELS_PER_SHAPE } from "./mosaic.ts";
 import { SONG_COLUMNS, SONG_ROWS } from "./portrait.ts";
+import { isSoftwareRenderer } from "./quality.ts";
 import type { SceneDef } from "./scenes/index.ts";
 import bloomSource from "./shaders/bloom.glsl?raw";
 import common from "./shaders/common.glsl?raw";
@@ -47,6 +48,8 @@ const ADAPT_SECONDS = 1.2;
 export class Renderer {
   readonly gl: WebGL2RenderingContext;
   readonly canvas: HTMLCanvasElement;
+  /** No GPU: WebGL is rasterised on the CPU (SwiftShader, llvmpipe). */
+  readonly software: boolean;
   readonly spectrum: DataTexture;
   readonly spectrogram: DataTexture;
   /** (pitch, melody) per row, same rows as the spectrogram. */
@@ -93,6 +96,8 @@ export class Renderer {
     if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("EXT_color_buffer_float is required for HDR rendering");
     this.gl = gl;
     this.canvas = canvas;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    this.software = isSoftwareRenderer(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
     this.tri = new FullscreenTriangle(gl);
     this.feedback = new Program(gl, feedbackSource, "feedback");
     this.bloom = new Program(gl, bloomSource, "bloom");
