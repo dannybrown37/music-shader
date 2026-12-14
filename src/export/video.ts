@@ -1,16 +1,7 @@
-import {
-  AudioBufferSource,
-  BufferTarget,
-  CanvasSource,
-  getFirstEncodableAudioCodec,
-  getFirstEncodableVideoCodec,
-  Mp4OutputFormat,
-  Output,
-  QUALITY_HIGH,
-  QUALITY_VERY_HIGH,
-  StreamTarget,
-} from "mediabunny";
+import type * as Mediabunny from "mediabunny";
 import type { StreamTargetChunk, Target } from "mediabunny";
+
+type Codecs = typeof Mediabunny;
 
 /**
  * Offline export: every frame is rendered at an exact timestamp (t = start + i / fps)
@@ -67,8 +58,8 @@ interface OpenedTarget {
   abort: () => Promise<void>;
 }
 
-function bufferTarget(fileName: string, download: boolean): OpenedTarget {
-  const target = new BufferTarget();
+function bufferTarget(mb: Codecs, fileName: string, download: boolean): OpenedTarget {
+  const target = new mb.BufferTarget();
   return {
     target,
     finish: () => {
@@ -89,26 +80,32 @@ function bufferTarget(fileName: string, download: boolean): OpenedTarget {
  * Streams straight to disk when the browser offers a save dialog (needed for long 4K renders,
  * which won't fit in memory); otherwise buffers in memory and downloads at the end.
  */
-async function openTarget(fileName: string, mode: ExportJob["mode"]): Promise<OpenedTarget> {
+export async function openTarget(codecs: Promise<Codecs>, fileName: string, mode: ExportJob["mode"]): Promise<OpenedTarget> {
   const picker = (window as unknown as SaveFilePicker).showSaveFilePicker;
-  if (mode === "buffer" || !picker) return bufferTarget(fileName, mode === "save");
+  if (mode === "buffer" || !picker) return bufferTarget(await codecs, fileName, mode === "save");
   try {
     const handle = await picker({ suggestedName: fileName, types: [{ description: "MP4 video", accept: { "video/mp4": [".mp4"] } }] });
+    // Before createWritable: a failed chunk load must not leave an open, empty file behind.
+    const mb = await codecs;
     const writable = await handle.createWritable();
-    return { target: new StreamTarget(writable, { chunked: true }), finish: () => null, abort: () => writable.abort() };
+    return { target: new mb.StreamTarget(writable, { chunked: true }), finish: () => null, abort: () => writable.abort() };
   } catch (err: unknown) {
     // A cancelled dialog cancels the export; a refused one (no user gesture, policy) falls back to a download.
     if (err instanceof DOMException && err.name === "AbortError") throw err;
-    if (err instanceof DOMException) return bufferTarget(fileName, true);
+    if (err instanceof DOMException) return bufferTarget(await codecs, fileName, true);
     throw err;
   }
 }
 
 /** Returns the encoded file when `mode` is "buffer", otherwise null once it has been saved. */
 export async function exportVideo(job: ExportJob): Promise<ArrayBuffer | null> {
-  const quality = job.quality === "very high" ? QUALITY_VERY_HIGH : QUALITY_HIGH;
+  // Lazy so the startup bundle doesn't carry the encoder; the load overlaps the save dialog.
+  const codecs = import("mediabunny");
   // Open the save dialog first, while the click that started the export still counts as a user gesture.
-  const { target, finish, abort } = await openTarget(job.fileName, job.mode);
+  const { target, finish, abort } = await openTarget(codecs, job.fileName, job.mode);
+  const { AudioBufferSource, BufferTarget, CanvasSource, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_VERY_HIGH } =
+    await codecs;
+  const quality = job.quality === "very high" ? QUALITY_VERY_HIGH : QUALITY_HIGH;
   const videoCodec = await getFirstEncodableVideoCodec(["avc", "hevc", "vp9", "av1"], { width: job.width, height: job.height, quality });
   const audioCodec = await getFirstEncodableAudioCodec(["aac", "opus"], { numberOfChannels: job.audio.numberOfChannels, sampleRate: job.audio.sampleRate, quality: QUALITY_HIGH });
   if (!videoCodec || !audioCodec) {

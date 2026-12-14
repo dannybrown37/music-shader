@@ -11,9 +11,14 @@ const SLOW_HOLD = 1.5;
 const FAST_HOLD = 4;
 /** After a scale proves too slow, don't try it again for this long (avoids visible see-sawing). */
 const RETRY_AFTER = 30;
-const MIN_SCALE = 0.35;
+export const MIN_SCALE = 0.35;
 const STEP_DOWN = 0.1;
 const STEP_UP = 0.05;
+
+/** CPU rasterisers: every frame blocks the main thread for hundreds of ms, even at MIN_SCALE. */
+export function isSoftwareRenderer(name: string): boolean {
+  return /swiftshader|llvmpipe|softpipe|basic render driver/i.test(name);
+}
 
 export class QualityGovernor {
   scale: number;

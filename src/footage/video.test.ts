@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isVideoFile, waitForMetadata } from "./video.ts";
+import { isVideoFile, memoizeUntilFailure, waitForMetadata } from "./video.ts";
 
 describe("isVideoFile", () => {
   it.each([
@@ -33,5 +33,22 @@ describe("waitForMetadata", () => {
 
   it("rejects instead of hanging when the browser never answers", async () => {
     await expect(waitForMetadata(fakeVideo(), 10)).rejects.toThrow(/didn't open/);
+  });
+});
+
+describe("memoizeUntilFailure", () => {
+  it.each([
+    ["success is cached", [true, true], 1],
+    ["failure is retried", [false, true], 2],
+  ])("%s", async (_name, outcomes, calls) => {
+    let n = 0;
+    const get = memoizeUntilFailure(async () => {
+      const ok = outcomes[n++];
+      if (!ok) throw new Error("chunk failed to load");
+      return "sink";
+    });
+    await get().catch(() => undefined);
+    await expect(get()).resolves.toBe("sink");
+    expect(n).toBe(calls);
   });
 });

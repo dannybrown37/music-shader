@@ -48,6 +48,7 @@ async function main(): Promise<void> {
     throw err;
   }
   app.onStatus = showStatus;
+  if (params.has("backdrop")) app.animateIdle = true;
 
   if (params.has("still")) {
     await runStill(app, params);

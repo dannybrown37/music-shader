@@ -1,5 +1,4 @@
-import { ALL_FORMATS, BlobSource, CanvasSink, Input } from "mediabunny";
-import type { WrappedCanvas } from "mediabunny";
+import type { CanvasSink, WrappedCanvas } from "mediabunny";
 
 /** Live playback lets the <video> drift this far from the audio before it is re-seeked. */
 const MAX_DRIFT = 0.12;
@@ -43,7 +42,6 @@ export class FootageVideo {
   readonly height: number;
   /** Set by seek/sequence: the decoded frame to draw instead of the <video>. */
   private exact: WrappedCanvas | null = null;
-  private sink: Promise<CanvasSink> | null = null;
   private readonly url: string;
   private readonly file: Blob;
 
@@ -95,15 +93,13 @@ export class FootageVideo {
     if (Math.abs(v.currentTime - t) > (playing ? MAX_DRIFT : 0.02)) v.currentTime = t;
   }
 
-  private canvasSink(): Promise<CanvasSink> {
-    this.sink ??= (async (): Promise<CanvasSink> => {
-      const input = new Input({ source: new BlobSource(this.file), formats: ALL_FORMATS });
-      const track = await input.getPrimaryVideoTrack();
-      if (!track) throw new Error("The file has no video track");
-      return new CanvasSink(track, { poolSize: 2 });
-    })();
-    return this.sink;
-  }
+  private readonly canvasSink = memoizeUntilFailure(async (): Promise<CanvasSink> => {
+    const { ALL_FORMATS, BlobSource, CanvasSink, Input } = await import("mediabunny");
+    const input = new Input({ source: new BlobSource(this.file), formats: ALL_FORMATS });
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) throw new Error("The file has no video track");
+    return new CanvasSink(track, { poolSize: 2 });
+  });
 
   /** Stills: decode the exact frame at t. */
   async seek(t: number): Promise<void> {
@@ -132,6 +128,18 @@ export class FootageVideo {
     this.element.removeAttribute("src");
     URL.revokeObjectURL(this.url);
   }
+}
+
+/** Shares one in-flight or finished load; a failed one (say the lazy chunk didn't download) is retried next call. */
+export function memoizeUntilFailure<T>(load: () => Promise<T>): () => Promise<T> {
+  let pending: Promise<T> | null = null;
+  return () => {
+    pending ??= load().catch((err: unknown) => {
+      pending = null;
+      throw err;
+    });
+    return pending;
+  };
 }
 
 export function isVideoFile(file: { name: string; type: string }): boolean {
