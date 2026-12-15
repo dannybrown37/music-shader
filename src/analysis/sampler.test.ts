@@ -194,3 +194,46 @@ describe("dominantPitch", () => {
     expect(dominantPitch(chroma)).toBe(expected);
   });
 });
+
+describe("FeatureSampler history", () => {
+  const rampAnalysis = (): TrackAnalysis => {
+    const a = fakeAnalysis();
+    a.mel = Float32Array.from({ length: a.frames * MEL_BANDS }, (_, k) => Math.floor(k / MEL_BANDS) / (a.frames - 1));
+    a.events.section = { times: Float32Array.from([3]), strengths: Float32Array.from([1]) };
+    a.events.drop = { times: Float32Array.from([6]), strengths: Float32Array.from([1]) };
+    return a;
+  };
+  const sampler = new FeatureSampler(rampAnalysis());
+
+  it("tags each downbeat with the song intensity there", () => {
+    const d = sampler.downbeats();
+    expect(Array.from(d.times)).toEqual([2, 4]);
+    expect(d.intensity[0]).toBeCloseTo(0.2, 5);
+    expect(d.intensity[1]).toBeCloseTo(0.4, 5);
+    expect(sampler.downbeats()).toBe(d);
+  });
+
+  it("exposes section and drop times", () => {
+    expect(Array.from(sampler.sectionTimes())).toEqual([3]);
+    expect(Array.from(sampler.dropTimes())).toEqual([6]);
+  });
+
+  it.each([
+    ["spaced back over the span", 5, 3, 2, [0.5, 0.4, 0.3]],
+    ["clamped before the song starts", 0.5, 2, 2, [0.05, 0]],
+    ["clamped after the song ends", 12, 2, 1, [1, 1]],
+  ])("spectrogram rows are %s", (_label, t, rows, span, expected) => {
+    const out = new Float32Array(rows * MEL_BANDS);
+    sampler.spectrogram(t, rows, span, out);
+    for (let r = 0; r < rows; r++) {
+      expect(out[r * MEL_BANDS]).toBeCloseTo(expected[r], 5);
+      expect(out[r * MEL_BANDS + MEL_BANDS - 1]).toBeCloseTo(expected[r], 5);
+    }
+  });
+
+  it("melody line rows hold (pitch, melody) going back in time", () => {
+    const out = new Float32Array(3 * 2);
+    sampler.melodyLine(5, 3, 2, out);
+    expect(Array.from(out, (v) => Number(v.toFixed(5)))).toEqual([0.5, 0.5, 0.4, 0.4, 0.3, 0.3]);
+  });
+});

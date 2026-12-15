@@ -21,7 +21,8 @@ jobs:
       - run: npm audit
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test
+      # Runs the unit tests and fails if line coverage drops below the floor in vite.config.ts.
+      - run: npm run coverage
       - run: npm run build
       # Every scene's shader compiles and draws a frame in headless Chrome (software WebGL).
       - name: Shader smoke test

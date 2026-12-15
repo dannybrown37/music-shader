@@ -50,5 +50,15 @@ export default defineConfig({
   plugins: [musicLibrary(process.env.MUSIC_DIR ?? "../deluge-quest/web/public/audio")],
   server: { port: 5173, strictPort: true },
   worker: { format: "es" },
-  test: { include: ["src/**/*.test.ts"] },
+  test: {
+    include: ["src/**/*.test.ts"],
+    // The DSP tests are CPU-heavy, and v8 coverage slows them past the 5 s default.
+    testTimeout: 30_000,
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.ts"],
+      exclude: ["src/**/*.test.ts", "src/**/test-*.ts"],
+      thresholds: { lines: 53 },
+    },
+  },
 });
