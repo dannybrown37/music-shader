@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SCENES, vjScenes } from "./index.ts";
+import { SCENES, sceneById, vjScenes } from "./index.ts";
 
 const everyVj = SCENES.filter((s) => s.autoVj !== false).map((s) => s.id);
 
@@ -12,5 +12,15 @@ describe("vjScenes", () => {
     [["portrait"], everyVj],
   ])("picks %j → %j", (picked, want) => {
     expect(vjScenes(picked).map((s) => s.id)).toEqual(want);
+  });
+});
+
+describe("sceneById", () => {
+  it.each(SCENES.map((s) => [s.id, s] as const))("finds %s", (id, scene) => {
+    expect(sceneById(id)).toBe(scene);
+  });
+
+  it("falls back to the first scene", () => {
+    expect(sceneById("no-such-scene")).toBe(SCENES[0]);
   });
 });

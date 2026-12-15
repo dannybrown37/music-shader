@@ -1,5 +1,46 @@
-import { describe, expect, it } from "vitest";
-import { nextTempoFactor, parseTempoFactors } from "./tempo-memory.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { loadTempoFactor, nextTempoFactor, parseTempoFactors, saveTempoFactor } from "./tempo-memory.ts";
+import { stubLocalStorage } from "./test-storage.ts";
+
+const KEY = "music-shader.tempo-factors";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("loadTempoFactor", () => {
+  it.each([
+    ["a remembered factor", JSON.stringify({ song: 2 }), 2],
+    ["1 for an unknown song", JSON.stringify({ other: 0.5 }), 1],
+    ["1 for an invalid entry", JSON.stringify({ song: 3 }), 1],
+    ["1 for corrupt JSON", "{nope", 1],
+  ])("returns %s", (_label, stored, expected) => {
+    stubLocalStorage({ [KEY]: stored });
+    expect(loadTempoFactor("song")).toBe(expected);
+  });
+
+  it("returns 1 when nothing is stored", () => {
+    stubLocalStorage();
+    expect(loadTempoFactor("song")).toBe(1);
+  });
+});
+
+describe("saveTempoFactor", () => {
+  it.each([
+    ["stores a correction", { other: 0.5 }, 2, { other: 0.5, song: 2 }],
+    ["deletes the entry at 1", { other: 0.5, song: 2 }, 1, { other: 0.5 }],
+    ["drops invalid entries on the way", { junk: 7 }, 0.5, { song: 0.5 }],
+  ] as const)("%s", (_label, before, factor, after) => {
+    const data = stubLocalStorage({ [KEY]: JSON.stringify(before) });
+    saveTempoFactor("song", factor);
+    expect(JSON.parse(data.get(KEY) ?? "")).toEqual(after);
+  });
+
+  it("swallows a full store", () => {
+    stubLocalStorage({}, true);
+    expect(() => saveTempoFactor("song", 2)).not.toThrow();
+  });
+});
 
 describe("parseTempoFactors", () => {
   it.each([

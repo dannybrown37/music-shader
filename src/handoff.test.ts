@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { HANDOFF_READY, parseHandoff, senderOriginFor } from "./handoff.ts";
+import { describe, expect, it, vi } from "vitest";
+import { HANDOFF_READY, parseHandoff, receiveHandoff, senderOriginFor } from "./handoff.ts";
 
 describe("senderOriginFor", () => {
   it.each([
@@ -48,5 +48,44 @@ describe("parseHandoff", () => {
     ["empty video", { ...good, video: new Blob([]) }],
   ])("rejects %s", (_label, data) => {
     expect(parseHandoff(data)).toBeNull();
+  });
+});
+
+describe("receiveHandoff", () => {
+  const SHADER = "http://127.0.0.1:5173";
+  const MASTER = "http://127.0.0.1:5174";
+
+  const fakeWindow = (origin: string, withOpener = true): { win: Window; opener: { postMessage: ReturnType<typeof vi.fn> }; target: EventTarget } => {
+    const target = new EventTarget();
+    const opener = { postMessage: vi.fn() };
+    const win = Object.assign(target, { location: { origin }, opener: withOpener ? opener : null }) as unknown as Window;
+    return { win, opener, target };
+  };
+
+  const message = (data: unknown, origin: string, source: unknown): MessageEvent =>
+    Object.assign(new Event("message"), { data, origin, source }) as MessageEvent;
+
+  it("says ready to the opener at the sender's origin", () => {
+    const { win, opener } = fakeWindow(SHADER);
+    void receiveHandoff(win);
+    expect(opener.postMessage).toHaveBeenCalledWith(HANDOFF_READY, MASTER);
+  });
+
+  it("resolves with the first valid handoff from the opener, ignoring the rest", async () => {
+    const { win, opener, target } = fakeWindow(SHADER);
+    const p = receiveHandoff(win);
+    target.dispatchEvent(message(good, "https://evil.dev", opener));
+    target.dispatchEvent(message(good, MASTER, {}));
+    target.dispatchEvent(message({ ...good, v: 2 }, MASTER, opener));
+    target.dispatchEvent(message({ ...good, name: "real.mp4" }, MASTER, opener));
+    target.dispatchEvent(message({ ...good, name: "late.mp4" }, MASTER, opener));
+    expect((await p).video.name).toBe("real.mp4");
+  });
+
+  it.each([
+    ["an origin with no sender", fakeWindow("https://evil.dev").win],
+    ["no opener", fakeWindow(SHADER, false).win],
+  ])("rejects with %s", async (_label, win) => {
+    await expect(receiveHandoff(win)).rejects.toThrow(/Master Kit/);
   });
 });

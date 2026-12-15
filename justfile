@@ -19,6 +19,10 @@ open:
 test:
     npm test
 
+# Unit tests with line coverage (fails below the floor in vite.config.ts)
+coverage:
+    npm run coverage
+
 # Typecheck + lint + tests
 check:
     npm run typecheck
