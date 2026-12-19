@@ -1,5 +1,6 @@
 /** Track list served by the dev server's music-library plugin (see vite.config.ts). */
 export async function listTracks(): Promise<string[]> {
+  if (!import.meta.env.DEV) return [];
   try {
     const res = await fetch("/api/tracks");
     if (!res.ok) return [];

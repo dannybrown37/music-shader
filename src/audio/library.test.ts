@@ -14,6 +14,7 @@ describe("titleFromFilename", () => {
 
 describe("listTracks", () => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 
@@ -41,6 +42,14 @@ describe("listTracks", () => {
   ])("returns nothing on %s", async (_label, err) => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(err)));
     expect(await listTracks()).toEqual([]);
+  });
+
+  it("never asks for the list in a production build, where nothing serves it", async () => {
+    vi.stubEnv("DEV", false);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await listTracks()).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("rethrows unexpected errors", async () => {
