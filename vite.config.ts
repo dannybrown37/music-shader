@@ -79,7 +79,7 @@ export default defineConfig({
     // The DSP tests are CPU-heavy, and v8 coverage slows them past the 5 s default.
     testTimeout: 30_000,
     projects: [
-      { extends: true, test: { name: "node", include: ["src/**/*.test.ts"], exclude: ["src/**/*.browser.test.ts"] } },
+      { extends: true, test: { name: "node", include: ["src/**/*.test.ts", "tools/**/*.test.ts"], exclude: ["src/**/*.browser.test.ts"] } },
       {
         extends: true,
         test: {

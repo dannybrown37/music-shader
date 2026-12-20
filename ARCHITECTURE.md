@@ -79,7 +79,7 @@ src/
                        test-song.ts the generated song, test-global-setup.ts serves it as the music library
 tools/                 Node CLIs: analyze.ts (plots), shot.ts (headless stills/export), smoke.ts (every
                        scene compiles; CI), chrome.ts (shared headless Chrome driver), palettes.ts
-.github/workflows/     ci.yml (check + build + smoke), pages.yml (deploy to GitHub Pages)
+.github/workflows/     ci.yml (check + build + smoke), lighthouse.yml (PRs: Lighthouse floor of 95 on the build), pages.yml (deploy to GitHub Pages)
 ```
 
 ## Audio analysis (offline)

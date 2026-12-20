@@ -15,6 +15,8 @@ Browser music visualizer: TypeScript + raw WebGL2 + Vite. See README.md, ARCHITE
   Rerun it after adding a scene.
 - `just build && just preview` then `just lighthouse [url] [runs]`: Lighthouse mobile perf, median of N runs.
   Headless Chrome has no GPU, so the welcome backdrop doesn't animate there (`?backdrop` forces it).
+- `just lighthouse-floor`: build, then fail under 95 in performance, accessibility or best practices (median of 3 mobile
+  runs after a warm-up). `.github/workflows/lighthouse.yml` runs it on PRs. Same script as tarn's `scripts/lighthouse.ts`.
 - Pass args with spaces straight to node (`node tools/shot.ts --track "Name [x].mp3"`): `just` re-splits them.
 
 ## Conventions
