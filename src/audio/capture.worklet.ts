@@ -33,3 +33,5 @@ class CaptureProcessor extends AudioWorkletProcessor {
 }
 
 registerProcessor("capture", CaptureProcessor);
+
+export {};

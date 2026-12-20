@@ -28,4 +28,6 @@ Browser music visualizer: TypeScript + raw WebGL2 + Vite. See README.md, ARCHITE
   scene params are `uniform float p_<key>` declared in the scene and listed in `scenes/index.ts`.
 - Settings are plain JSON (`src/settings.ts`); every slider's range lives there.
 - Tests: vitest with `it.each` tables; synthetic audio from `src/analysis/test-signals.ts`.
+  `*.browser.test.ts` run in the installed headless Chrome (software WebGL, fake mic; helpers in `src/test-browser.ts`),
+  the rest in Node. Only one half: `npx vitest run --project node` (fast) or `--project browser`.
 - `out/` is scratch output (gitignored).
