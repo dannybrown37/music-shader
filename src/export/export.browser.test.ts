@@ -1,6 +1,7 @@
 import { ALL_FORMATS, BlobSource, Input } from "mediabunny";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sine, SR } from "../analysis/test-signals.ts";
+import { captureDownloads } from "../test-browser.ts";
 import { LiveRecorder } from "./recorder.ts";
 import { exportVideo } from "./video.ts";
 import type { ExportJob } from "./video.ts";
@@ -23,14 +24,6 @@ async function savedFile(name: string): Promise<{ picker: Picker; read: () => Pr
     },
     read: () => handle.getFile(),
   };
-}
-
-function captureDownloads(): { name: string; blob: Promise<Blob> }[] {
-  const downloads: { name: string; blob: Promise<Blob> }[] = [];
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
-    downloads.push({ name: this.download, blob: fetch(this.href).then((r) => r.blob()) });
-  });
-  return downloads;
 }
 
 const cancelled: Picker = () => Promise.reject(new DOMException("closed", "AbortError"));
@@ -81,11 +74,11 @@ function job(over: Partial<ExportJob> = {}): { job: ExportJob; times: number[]; 
   };
 }
 
-async function describeMp4(blob: Blob): Promise<{ video: number[]; seconds: number; audioRate: number }> {
+async function describeMp4(blob: Blob): Promise<{ video: number[]; seconds: number; channels: number }> {
   const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
   const video = (await input.getPrimaryVideoTrack())!;
   const audio = (await input.getPrimaryAudioTrack())!;
-  return { video: [video.displayWidth, video.displayHeight], seconds: await video.computeDuration(), audioRate: audio.numberOfChannels };
+  return { video: [video.displayWidth, video.displayHeight], seconds: await video.computeDuration(), channels: audio.numberOfChannels };
 }
 
 afterEach(() => {
@@ -104,7 +97,7 @@ describe("exportVideo", () => {
     times.forEach((t, i) => expect(t).toBeCloseTo(1 + i / 10, 6));
     expect(progress).toEqual([0.05, 0.55]);
     const made = await describeMp4(await file.read());
-    expect(made).toMatchObject({ video: [320, 180], audioRate: 2 });
+    expect(made).toMatchObject({ video: [320, 180], channels: 2 });
     expect(made.seconds).toBeCloseTo(2, 1);
   });
 

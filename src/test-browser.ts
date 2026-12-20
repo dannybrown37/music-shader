@@ -1,4 +1,4 @@
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import pageHtml from "../index.html?raw";
 import "./style.css";
 import { exportVideo } from "./export/video.ts";
@@ -20,6 +20,14 @@ export interface Page {
   close: () => void;
 }
 
+const frames = new Set<HTMLIFrameElement>();
+
+/** For afterEach: also closes a page that failed while it was opening. */
+export function closePages(): void {
+  for (const frame of frames) frame.remove();
+  frames.clear();
+}
+
 /** Loads index.html exactly as a visitor would, at a size software WebGL can draw quickly. */
 export async function openPage(query = "", hash = ""): Promise<Page> {
   const frame = document.createElement("iframe");
@@ -28,6 +36,7 @@ export async function openPage(query = "", hash = ""): Promise<Page> {
   frame.allow = "microphone; display-capture; autoplay; clipboard-write";
   frame.src = `/index.html?${query}${hash}`;
   document.body.append(frame);
+  frames.add(frame);
   await new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
   const win = frame.contentWindow as Page["win"];
   const doc = win.document;
@@ -88,7 +97,7 @@ export function songFile(partSeconds = 8): File {
 }
 
 /** Camera footage: an MP4 of flat colour (by time) with the given audio, made by the app's own exporter. */
-export async function videoFile(color: (t: number) => string, audio: AudioBuffer, name = "clip.mp4"): Promise<File> {
+export async function videoFile(color: (t: number) => string, audio: AudioBuffer): Promise<File> {
   const canvas = document.createElement("canvas");
   canvas.width = 320;
   canvas.height = 180;
@@ -102,7 +111,7 @@ export async function videoFile(color: (t: number) => string, audio: AudioBuffer
     start: 0,
     end: audio.duration,
     quality: "high",
-    fileName: name,
+    fileName: "clip.mp4",
     mode: "buffer",
     renderFrame: (t) => {
       ctx.fillStyle = color(t);
@@ -111,15 +120,15 @@ export async function videoFile(color: (t: number) => string, audio: AudioBuffer
     onProgress: () => {},
     signal: new AbortController().signal,
   });
-  return new File([bytes!], name, { type: "video/mp4" });
+  return new File([bytes!], "clip.mp4", { type: "video/mp4" });
 }
 
-export async function imageFile(color: string, name = "cover.png"): Promise<File> {
+export async function imageFile(color: string): Promise<File> {
   const canvas = new OffscreenCanvas(64, 64);
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, 64, 64);
-  return new File([await canvas.convertToBlob()], name, { type: "image/png" });
+  return new File([await canvas.convertToBlob()], "cover.png", { type: "image/png" });
 }
 
 /** Mean red, green and blue (0..255) of an image source, or of just the middle `crop` of each side. */
@@ -131,6 +140,15 @@ export function meanColor(source: CanvasImageSource & { width: number; height: n
   const sum = [0, 0, 0];
   for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) sum[c] += data[i + c];
   return sum.map((s) => s / (data.length / 4)) as [number, number, number];
+}
+
+/** Records this document's downloads instead of saving them; undone by vi.restoreAllMocks(). */
+export function captureDownloads(): { name: string; blob: Promise<Blob> }[] {
+  const downloads: { name: string; blob: Promise<Blob> }[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    downloads.push({ name: this.download, blob: fetch(this.href).then((r) => r.blob()) });
+  });
+  return downloads;
 }
 
 /** Drops files on the page the way the OS does. */

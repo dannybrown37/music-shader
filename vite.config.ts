@@ -54,7 +54,7 @@ const browser: BrowserConfigOptions = {
   viewport: { width: 1000, height: 700 },
   provider: playwright({
     launchOptions: {
-      channel: "chrome",
+      ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" }),
       args: [
         "--use-angle=swiftshader",
         "--enable-unsafe-swiftshader",

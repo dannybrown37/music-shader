@@ -68,6 +68,8 @@ describe("Player", () => {
     await player.seek(9.8);
     await player.play();
     await vi.waitFor(() => expect(ended).toHaveBeenCalledOnce(), 10_000);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(ended).toHaveBeenCalledOnce();
     expect(player).toMatchObject({ playing: false, time: player.duration });
     await player.toggle();
     expect(player.playing).toBe(true);

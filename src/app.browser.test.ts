@@ -73,7 +73,7 @@ describe("a loaded song", () => {
     const { tempo, events } = app.analysis!;
     app.setTempoFactor(factor);
     expect(app.analysis!.tempo).toBeCloseTo(tempo * factor, 5);
-    expect(app.analysis!.events.beat.times.length / events.beat.times.length).toBeCloseTo(factor, 0.5);
+    expect(Math.abs(app.analysis!.events.beat.times.length - events.beat.times.length * factor)).toBeLessThanOrEqual(2);
     expect(status.message).toContain(`Tempo ${label}`);
     app.setTempoFactor(1);
   });
@@ -137,15 +137,15 @@ describe("scene changes", () => {
 });
 
 describe("overlays", () => {
-  const withOverlay = (change: () => void): boolean => {
-    const plain = app.renderThumbnail(app.settings, 10, 320, 180);
-    change();
-    return app.renderThumbnail(app.settings, 10, 320, 180) !== plain;
-  };
-
   it("draws the lyric line that's due, and nothing when lyrics are off", () => {
-    expect(withOverlay(() => expect(app.setLyrics("[00:08.00]hello there")).toBe(1))).toBe(true);
-    expect(withOverlay(() => (app.settings.overlay.showLyrics = !app.settings.overlay.showLyrics))).toBe(true);
+    const frame = (t: number): string => app.renderThumbnail(app.settings, t, 320, 180);
+    app.settings.overlay.showLyrics = true;
+    const [early, due] = [frame(5), frame(10)];
+    expect(app.setLyrics("[00:08.00]hello there")).toBe(1);
+    expect(frame(5)).toBe(early);
+    expect(frame(10)).not.toBe(due);
+    app.settings.overlay.showLyrics = false;
+    expect(frame(10)).toBe(due);
   });
 
   it("turns cover art on as a badge and draws it", async () => {

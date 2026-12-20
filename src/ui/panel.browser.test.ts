@@ -4,7 +4,7 @@ import { loadUserPresets } from "../presets.ts";
 import type { Cue } from "../render/show.ts";
 import { SCENES } from "../render/scenes/index.ts";
 import { decodeShare } from "../share.ts";
-import { byId, imageFile, mountMarkup, press, row, songFile } from "../test-browser.ts";
+import { byId, captureDownloads, imageFile, mountMarkup, press, row, songFile } from "../test-browser.ts";
 import { SONG_NAME } from "../test-song.ts";
 import { Panel } from "./panel.ts";
 import type { PanelActions } from "./panel.ts";
@@ -46,15 +46,9 @@ function answerFileDialog(file: File | null): void {
   });
 }
 
-function captureDownload(): () => Promise<{ name: string; blob: Blob }> {
-  const downloads: { name: string; blob: Promise<Blob> }[] = [];
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
-    downloads.push({ name: this.download, blob: fetch(this.href).then((r) => r.blob()) });
-  });
-  return async () => {
-    await vi.waitFor(() => expect(downloads).toHaveLength(1), 20_000);
-    return { name: downloads[0].name, blob: await downloads[0].blob };
-  };
+async function onlyDownload(downloads: ReturnType<typeof captureDownloads>): Promise<{ name: string; blob: Blob }> {
+  await vi.waitFor(() => expect(downloads).toHaveLength(1), 20_000);
+  return { name: downloads[0].name, blob: await downloads[0].blob };
 }
 
 beforeAll(async () => {
@@ -185,10 +179,11 @@ describe("presets", () => {
   });
 
   it("round-trips a preset through its JSON file", async () => {
+    type("Name", "Mine");
     app.settings.look.exposure = 1.7;
-    const download = captureDownload();
+    const downloads = captureDownloads();
     press(root, "Download preset JSON");
-    const { name, blob } = await download();
+    const { name, blob } = await onlyDownload(downloads);
     expect(name).toBe("Mine.json");
     app.settings.look.exposure = 1;
     answerFileDialog(new File([blob], name));
@@ -198,24 +193,25 @@ describe("presets", () => {
   });
 
   it("reports a preset file that isn't JSON, and takes no choice for an answer", async () => {
+    const before = structuredClone(app.settings);
     answerFileDialog(null);
     press(root, "Import preset JSON…");
+    expect(status.message).toBe("");
     answerFileDialog(new File(["{"], "broken.json"));
     press(root, "Import preset JSON…");
     await untilStatus("Could not import broken.json");
     expect(status.error).toBe(true);
+    expect(app.settings).toEqual(before);
   });
 
-  it("Surprise me stays within the sliders' ranges", () => {
-    for (const roll of [0, 0.5, 0.999]) {
-      vi.spyOn(Math, "random").mockReturnValue(roll);
-      press(root, "Surprise me (R)");
-      const scene = SCENES.find((s) => s.id === app.activeScene)!;
-      for (const p of scene.params) {
-        const v = app.settings.sceneParams[scene.id][p.key];
-        expect(v).toBeGreaterThanOrEqual(p.min);
-        expect(v).toBeLessThanOrEqual(p.max);
-      }
+  it.each([0, 0.5, 0.999])("Surprise me stays within the sliders' ranges (roll %s)", (roll) => {
+    vi.spyOn(Math, "random").mockReturnValue(roll);
+    press(root, "Surprise me (R)");
+    const scene = SCENES.find((s) => s.id === app.activeScene)!;
+    for (const p of scene.params) {
+      const v = app.settings.sceneParams[scene.id][p.key];
+      expect(v).toBeGreaterThanOrEqual(p.min);
+      expect(v).toBeLessThanOrEqual(p.max);
     }
     expect(status.message).toMatch(/^Surprise: /);
   });
@@ -259,9 +255,9 @@ describe("overlay files", () => {
   it("saves the poster as a PNG named after the song", async () => {
     const png = new Blob(["png"], { type: "image/png" });
     const render = vi.spyOn(app, "renderPoster").mockResolvedValue(png);
-    const download = captureDownload();
+    const downloads = captureDownloads();
     press(root, "Song poster (PNG)");
-    const { name, blob } = await download();
+    const { name, blob } = await onlyDownload(downloads);
     expect(name).toBe("Test Song poster.png");
     expect(await blob.text()).toBe("png");
     expect(render).toHaveBeenCalledWith(2160, 2160);
@@ -371,9 +367,9 @@ describe("the show and its timeline", () => {
   it("round-trips a show through its JSON file, and reports a broken one", async () => {
     const cues = [cue(5, "orb"), cue(20, "tunnel", false)];
     app.setShow(cues);
-    const download = captureDownload();
+    const downloads = captureDownloads();
     press(root, "Download show JSON");
-    const { name, blob } = await download();
+    const { name, blob } = await onlyDownload(downloads);
     expect(name).toBe("Test Song show.json");
     app.setShow([]);
     answerFileDialog(new File([blob], name));

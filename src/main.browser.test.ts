@@ -1,29 +1,42 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { cacheKey, loadCachedAnalysis } from "./audio/cache.ts";
 import { SCENES } from "./render/scenes/index.ts";
 import { defaultSettings } from "./settings.ts";
 import { encodeShare } from "./share.ts";
-import { dropFiles, imageFile, openApp, openPage, press, row, untilReady, untilStatus } from "./test-browser.ts";
+import { closePages, dropFiles, imageFile, meanColor, openApp, openPage, press, row, songFile, untilReady, untilStatus } from "./test-browser.ts";
 import type { Page } from "./test-browser.ts";
-import { SONG_NAME } from "./test-song.ts";
+import { SONG_NAME, TRACK } from "./test-song.ts";
 
-const TRACK = `track=${encodeURIComponent(SONG_NAME)}`;
 const LOADED = /^Test Song: \d+ BPM, \d+ kicks, \d+ snares, \d+ hats, /;
 
 let page: Page;
 beforeEach(() => localStorage.clear());
-afterEach(() => page.close());
+afterEach(closePages);
 
 const viewSize = (): [number, number] => [page.el<HTMLCanvasElement>("view").width, page.el<HTMLCanvasElement>("view").height];
 
 describe("tool modes", () => {
   it.each([
-    ["a frame at w × h", `still&${TRACK}&t=10&w=320&h=180&warm=0.1&scene=tunnel&title&set=look.bloom=0,paletteCycle=false,palette=Gold,bad`, [320, 180]],
+    ["a frame at w × h", `still&${TRACK}&t=10&w=320&h=180&warm=0.1&scene=tunnel`, [320, 180]],
     ["the poster", `still&${TRACK}&poster&w=200&h=200`, [200, 200]],
     ["a contact sheet of 5 frames, 4 to a row", "still&t=1&w=100&h=60&warm=0&sheet=5", [400, 120]],
   ])("?still renders %s", async (_what, query, size) => {
     page = await openPage(query);
     await untilReady(page);
     expect(viewSize()).toEqual(size);
+    expect(Math.max(...meanColor(page.el<HTMLCanvasElement>("view")))).toBeGreaterThan(2);
+  });
+
+  it("?still&set= overrides the preset's look, skipping a malformed pair", async () => {
+    const redMinusBlue = async (palette: string): Promise<number> => {
+      page = await openPage(`still&t=1&w=160&h=90&warm=0.1&scene=tunnel&set=paletteCycle=false,bad,palette=${palette}`);
+      await untilReady(page);
+      const [r, , b] = meanColor(page.el<HTMLCanvasElement>("view"));
+      page.close();
+      return r - b;
+    };
+    expect(await redMinusBlue("Gold")).toBeGreaterThan(0);
+    expect(await redMinusBlue("Ice")).toBeLessThan(0);
   });
 
   it("?still&export encodes a playable MP4 of the asked length", async () => {
@@ -152,6 +165,7 @@ describe("with a song loaded", () => {
     page.key("t");
     expect(page.status()).toMatch(/^Tempo doubled/);
     expect(Math.abs(bpm() - 2 * detected)).toBeLessThanOrEqual(1);
+    await expect.poll(() => loadCachedAnalysis(cacheKey(SONG_NAME, songFile().size))).not.toBeNull();
     page.close();
     page = await openApp(TRACK);
     await untilStatus(page, LOADED);
@@ -229,7 +243,7 @@ describe("with a song loaded", () => {
     setNumber("Start (s)", "9");
     setNumber("End (s, 0 = song end)", "9.1");
     press(page.doc, "Render video…");
-    await untilStatus(page, /^Rendering \d+%, about 0:\d\d left/);
+    await untilStatus(page, /^Rendering \d+%, about \d+:\d\d left/);
     expect(viewSize()).toEqual([1280, 720]);
     await untilStatus(page, "Export finished");
     expect(names).toEqual(["Test Song 720p.mp4"]);

@@ -1,14 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { vjScenes } from "../render/scenes/index.ts";
-import { openApp, untilStatus } from "../test-browser.ts";
+import { closePages, openApp, untilStatus } from "../test-browser.ts";
 import type { Page } from "../test-browser.ts";
-import { SONG_NAME } from "../test-song.ts";
+import { TRACK } from "../test-song.ts";
 
-const TRACK = `track=${encodeURIComponent(SONG_NAME)}`;
 
 let page: Page;
 beforeEach(() => localStorage.clear());
-afterEach(() => page.close());
+afterEach(closePages);
 
 const dock = (action: string): HTMLButtonElement => page.doc.querySelector<HTMLButtonElement>(`#dock [data-action="${action}"]`)!;
 const body = (): DOMTokenList => page.doc.body.classList;
@@ -111,7 +110,7 @@ describe("with a song", () => {
     page.el("play").click();
     dock("settings").click();
     page.win.dispatchEvent(new page.win.PointerEvent("pointermove", { pointerType: "mouse" }));
-    await new Promise((r) => setTimeout(r, 4000));
+    await new Promise((r) => setTimeout(r, 6000));
     expect(body().contains("idle")).toBe(false);
     page.key("Escape");
     expect(page.el("settings").hidden).toBe(true);

@@ -4,7 +4,7 @@ Browser music visualizer: TypeScript + raw WebGL2 + Vite. See README.md, ARCHITE
 
 ## Commands
 
-- `just check`: typecheck + eslint + vitest (run before ending a turn; prek runs the same)
+- `just check`: typecheck + eslint + vitest, half of it in the installed Chrome (run before ending a turn; prek runs the same)
 - `just coverage`: vitest with v8 line coverage over all of `src/`; CI fails below the floor in `vite.config.ts`
 - `just dev`: dev server on 127.0.0.1:5173; reachable from Windows Chrome via WSL localhost forwarding
 - `just shot ...`: headless SwiftShader stills / contact sheets / export test against the dev server.

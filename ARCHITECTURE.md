@@ -74,6 +74,9 @@ src/
   share.ts             settings ⇄ URL hash for share links
   settings.ts          every tweakable value with its range (single source of truth)
   presets.ts           built-in presets per scene, localStorage, scene params
+  *.test.ts            run in Node
+  *.browser.test.ts    run in headless Chrome (software WebGL, fake mic); test-browser.ts has the helpers,
+                       test-song.ts the generated song, test-global-setup.ts serves it as the music library
 tools/                 Node CLIs: analyze.ts (plots), shot.ts (headless stills/export), smoke.ts (every
                        scene compiles; CI), chrome.ts (shared headless Chrome driver), palettes.ts
 .github/workflows/     ci.yml (check + build + smoke), pages.yml (deploy to GitHub Pages)
