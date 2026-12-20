@@ -62,10 +62,10 @@ export async function openPage(query = "", hash = ""): Promise<Page> {
   return page;
 }
 
-/** Waits for the interactive page: the welcome screen is shown once everything is wired. */
+/** Waits for the interactive page: once it's wired it shows the welcome screen, or the dock if a song has already loaded. */
 export async function openApp(query = "", hash = ""): Promise<Page> {
   const page = await openPage(query, hash);
-  await expect.poll(() => page.doc.querySelector(".lil-gui") !== null && !page.el("welcome").hidden, LOAD).toBe(true);
+  await expect.poll(() => !page.el("welcome").hidden || !page.el("dock").hidden, LOAD).toBe(true);
   return page;
 }
 
