@@ -33,3 +33,6 @@ class CaptureProcessor extends AudioWorkletProcessor {
 }
 
 registerProcessor("capture", CaptureProcessor);
+
+// Makes this a module, so the test can import it.
+export {};
