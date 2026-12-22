@@ -231,6 +231,23 @@ body.ui-hidden #hud {
   }
 }
 
+/* Until ui/shell.ts has checked what this browser can do, guess by pointer, so nothing moves when it has. */
+@media (pointer: coarse) {
+  :root:not([data-ready]) [data-source="tab"] {
+    display: none;
+  }
+}
+
+@media not (pointer: coarse) {
+  :root:not([data-ready]) .phone-hint {
+    display: none;
+  }
+}
+
+.source:disabled {
+  cursor: progress;
+}
+
 #library {
   min-height: 48px;
   padding: 0 var(--space-4);

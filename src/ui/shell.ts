@@ -64,7 +64,7 @@ export class Shell {
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible" && this.active) void this.keepAwake();
     });
-    this.welcome.hidden = false;
+    document.documentElement.dataset.ready = "";
     requestAnimationFrame(this.tick);
   }
 
@@ -98,6 +98,7 @@ export class Shell {
     for (const button of this.welcome.querySelectorAll<HTMLButtonElement>("[data-source]")) {
       const kind = button.dataset.source as Source;
       button.hidden = !this.sources.includes(kind);
+      button.disabled = false;
       button.onclick = (): void => this.start(kind);
     }
     const phoneHint = this.welcome.querySelector<HTMLElement>(".phone-hint");

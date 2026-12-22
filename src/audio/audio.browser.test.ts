@@ -19,6 +19,22 @@ describe("Player", () => {
   beforeEach(() => (player = new Player()));
   afterEach(() => player.ctx.close());
 
+  it("leaves the audio device alone until there's something to play", async () => {
+    const open = vi.spyOn(window, "AudioContext");
+    try {
+      const idle = new Player();
+      await idle.play();
+      expect(idle.time).toBe(0);
+      expect(open).not.toHaveBeenCalled();
+      const { ctx } = idle;
+      expect(idle.output.context).toBe(ctx);
+      expect(open).toHaveBeenCalledOnce();
+      await ctx.close();
+    } finally {
+      open.mockRestore();
+    }
+  });
+
   it("does nothing without a song", async () => {
     await player.play();
     expect(player).toMatchObject({ playing: false, duration: 0, time: 0 });

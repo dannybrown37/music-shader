@@ -452,6 +452,7 @@ export class App {
     let stillKey = "";
     // The still costs a long main-thread task, so it waits for the visitor rather than delaying load.
     let interacted = false;
+    let shaderError = "";
     const onInteract = (): void => {
       interacted = true;
       for (const type of INTERACTIONS) window.removeEventListener(type, onInteract, true);
@@ -470,7 +471,14 @@ export class App {
         if (Math.abs(t - this.lastTime) > 0.5) this.renderer.resetFeedback();
         this.lastTime = t;
         if (this.footage && !this.live) this.footage.follow(t, this.player.playing);
-        this.renderAt(t, dt);
+        try {
+          this.renderAt(t, dt);
+          shaderError = "";
+        } catch (err: unknown) {
+          if (!(err instanceof ShaderError)) throw err;
+          if (err.message !== shaderError) this.onStatus(err.message, true);
+          shaderError = err.message;
+        }
         if (this.settings.overlay.showHud) this.hud.draw(this.features, `${this.trackName} · ${Math.round(this.quality.scale * 100)}% res`);
       }
       requestAnimationFrame(loop);

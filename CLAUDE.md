@@ -10,12 +10,14 @@ Browser music visualizer: TypeScript + raw WebGL2 + Vite. See README.md, ARCHITE
 - `just shot ...`: headless SwiftShader stills / contact sheets / export test against the dev server.
   The only way to *see* a shader change from WSL (no GPU here). See the header of tools/shot.ts.
 - `just analyze <mp3> --png out/x.png`: analysis strip chart for tuning detectors
+- Start-up speed: `#welcome` is in `index.html` and readable before the scripts run (`data-ready` on `<html>` marks its buttons as working).
+  `Player` opens the audio device, and `Program` waits for the shader compiler, only on first use. Keep all three that way.
 - `just smoke`: every scene compiles and draws a frame (headless; needs `just dev`). CI runs it on the build.
 - `just scenes-png [t]`: regenerate the README's `docs/scenes.png` (one labelled still per scene; needs `just dev`).
   Rerun it after adding a scene.
 - `just build && just preview` then `just lighthouse [url] [runs]`: Lighthouse mobile perf, median of N runs.
   Headless Chrome has no GPU, so the welcome backdrop doesn't animate there (`?backdrop` forces it).
-- `just lighthouse-floor`: build, then fail under 95 in performance, accessibility or best practices (median of 3 mobile
+- `just lighthouse-floor`: build, then fail under the floors in `tools/lighthouse-floor.ts` (`FLOORS`: performance 96, the rest 100; median of 3 mobile
   runs after a warm-up). `.github/workflows/lighthouse.yml` runs it on PRs. Same script as tarn's `scripts/lighthouse.ts`.
 - Pass args with spaces straight to node (`node tools/shot.ts --track "Name [x].mp3"`): `just` re-splits them.
 

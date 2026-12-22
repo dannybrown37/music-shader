@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createTarget, DataTexture, deleteTarget, FullscreenTriangle, Program, ShaderError } from "./gl.ts";
 import type { Target, UniformValue } from "./gl.ts";
 
@@ -40,6 +40,14 @@ describe("Program", () => {
     expect(drawn(new Program(gl, shader(uniform, color), label), { u: value, unknown: 1 })).toEqual(expected);
   });
 
+  it("doesn't wait for the compiler until it's first used", () => {
+    const waits = [vi.spyOn(gl, "getShaderParameter"), vi.spyOn(gl, "getProgramParameter")];
+    const program = new Program(gl, shader("uniform float u;", "vec4(u, 0, 0, 1)"), "lazy");
+    for (const wait of waits) expect(wait).not.toHaveBeenCalled();
+    expect(drawn(program, { u: 1 })).toEqual([255, 0, 0, 255]);
+    for (const wait of waits) wait.mockRestore();
+  });
+
   it("binds each texture to its own unit", () => {
     const texture = (value: number): WebGLTexture => {
       const t = new DataTexture(gl, 1, 1);
@@ -62,7 +70,7 @@ describe("Program", () => {
     ["a shader that doesn't compile, with its line", shader("", "nonsense"), /^broken: ERROR: 0:6:.*nonsense/s],
     ["one that doesn't link", "#version 300 es\nprecision highp float;\nin vec3 missing;\nout vec4 o;\nvoid main() { o = vec4(missing, 1); }", /^broken: link failed/],
   ])("names %s", (_what, source, message) => {
-    const create = (): Program => new Program(gl, source, "broken");
+    const create = (): void => new Program(gl, source, "broken").use();
     expect(create).toThrow(ShaderError);
     expect(create).toThrow(message);
   });

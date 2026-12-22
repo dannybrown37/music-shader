@@ -40,10 +40,13 @@ async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   // Canvas text (title card, poster, lyrics) is drawn once and cached, so it must not render in a fallback font.
   await document.fonts.load('400 1em "Inter"').catch(() => undefined);
+  const welcome = $("welcome");
+  if (params.has("still") || params.has("smoke")) welcome.hidden = true;
   let app: App;
   try {
     app = new App($("view"), $("hud"));
   } catch (err: unknown) {
+    welcome.hidden = true;
     showStatus(`Can't start: ${err instanceof Error ? err.message : String(err)}`, true);
     throw err;
   }

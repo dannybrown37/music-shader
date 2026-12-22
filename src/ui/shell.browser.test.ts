@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import pageHtml from "../../index.html?raw";
 import { vjScenes } from "../render/scenes/index.ts";
 import { closePages, openApp, untilStatus } from "../test-browser.ts";
 import type { Page } from "../test-browser.ts";
@@ -38,6 +39,18 @@ describe("welcome screen", () => {
     await untilStatus(page, message);
     expect(page.el("status").classList.contains("error")).toBe(true);
     expect(page.el("welcome").hidden).toBe(false);
+  });
+
+  it("can be read before the scripts have run, with buttons that wait for them", () => {
+    const { body } = new DOMParser().parseFromString(pageHtml, "text/html");
+    expect(body.querySelector<HTMLElement>("#welcome")!.hidden).toBe(false);
+    const buttons = [...body.querySelectorAll<HTMLButtonElement>("#welcome [data-source]")];
+    expect(buttons.map((b) => b.disabled)).toEqual([true, true, true]);
+  });
+
+  it("turns its buttons on once they work", async () => {
+    page = await openApp();
+    expect(["mic", "tab", "file"].map((k) => source(k).disabled)).toEqual([false, false, false]);
   });
 
   it("offers every source a desktop has, and opens the file dialog for a song", async () => {

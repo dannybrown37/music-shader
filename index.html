@@ -20,26 +20,27 @@
     <div id="drop" hidden>Drop an audio or video file, cover art image, or .lrc lyrics</div>
     <div id="status" role="status" hidden></div>
 
-    <section id="welcome" hidden>
+    <!-- Readable before the scripts arrive; ui/shell.ts turns the buttons on. -->
+    <section id="welcome">
       <h1>Music Shader</h1>
       <p class="lede">Visuals that dance to whatever's playing.</p>
       <div class="sources">
-        <button type="button" class="source primary" data-source="mic">
+        <button type="button" class="source primary" data-source="mic" disabled>
           <span class="icon" aria-hidden="true">●</span>
           <span><strong>Listen</strong><small>Play music on this device or nearby, then tap here</small></span>
         </button>
-        <button type="button" class="source" data-source="tab">
+        <button type="button" class="source" data-source="tab" disabled>
           <span class="icon" aria-hidden="true">▣</span>
           <span><strong>Capture a browser tab</strong><small>Spotify, YouTube… tick “Also share tab audio”</small></span>
         </button>
-        <button type="button" class="source" data-source="file">
+        <button type="button" class="source" data-source="file" disabled>
           <span class="icon" aria-hidden="true">♪</span>
           <span><strong>Open a song file</strong><small>Audio, or a video to mix its camera footage in. The whole song is analysed first</small></span>
         </button>
         <select id="library" aria-label="Song library" hidden></select>
       </div>
       <p class="hint mic-hint">Uses the microphone to hear the music. Nothing is recorded or sent anywhere.</p>
-      <p class="hint phone-hint" hidden>Playing Spotify or another app? Phones don't let web pages hear other apps directly, so play it out loud and the mic will pick it up.</p>
+      <p class="hint phone-hint">Playing Spotify or another app? Phones don't let web pages hear other apps directly, so play it out loud and the mic will pick it up.</p>
       <p class="hint keys"><kbd>Space</kbd> play · <kbd>←</kbd><kbd>→</kbd> seek · <kbd>1</kbd>–<kbd>0</kbd> scenes · <kbd>B</kbd> browse · <kbd>R</kbd> surprise · <kbd>P</kbd> colours · <kbd>H</kbd> hide · <kbd>F</kbd> fullscreen</p>
     </section>
 

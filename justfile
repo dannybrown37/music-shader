@@ -41,7 +41,7 @@ preview:
 lighthouse url="http://127.0.0.1:4173/" runs="3":
     node tools/lighthouse.ts "{{url}}" {{runs}}
 
-# Build, then fail under 95 in Lighthouse performance, accessibility or best practices (CI runs this on PRs)
+# Build, then fail under the Lighthouse floors in tools/lighthouse-floor.ts (CI runs this on PRs)
 lighthouse-floor: build
     node tools/lighthouse-floor.ts dist
 
