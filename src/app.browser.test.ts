@@ -1,8 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app.ts";
+import { saveCurrent } from "./presets.ts";
 import { PALETTES } from "./render/palettes.ts";
 import { SCENES } from "./render/scenes/index.ts";
-import { defaultSettings } from "./settings.ts";
+import { defaultSettings, type Settings } from "./settings.ts";
 import { byId, imageFile, meanColor, mountMarkup, songFile, videoFile } from "./test-browser.ts";
 import { SONG_BPM } from "./test-song.ts";
 
@@ -133,6 +134,50 @@ describe("scene changes", () => {
     expect(app.renderThumbnail(app.settings, 10, ...SIZE)).toBe(before);
     window.dispatchEvent(new CustomEvent("music-shader:scenes-updated"));
     expect(status).toEqual({ message: "Shaders reloaded", error: false });
+  });
+});
+
+describe("a shader the graphics card rejects", () => {
+  const broken = SCENES.find((s) => s.id === "orb")!;
+  const good = broken.source;
+  const visit = (): App => new App(document.createElement("canvas"), document.createElement("canvas"));
+
+  beforeEach(() => {
+    localStorage.clear();
+    broken.source = "void main() { nonsense }";
+  });
+  afterEach(() => {
+    broken.source = good;
+    localStorage.clear();
+  });
+
+  it.each<[string, Partial<Settings>]>([
+    ["picking its scene", { scene: "orb" }],
+    ["turning on Auto VJ", { autoScenes: true }],
+  ])("is reported on %s, not mid-song", (_when, change) => {
+    const next = visit();
+    Object.assign(next.settings, change);
+    expect(() => next.applyScene()).toThrow('scene "orb"');
+    expect(next.activeScene).toBe("nebula");
+  });
+
+  it("shows an error on the first frame, and another scene still works", async () => {
+    saveCurrent({ ...defaultSettings(), scene: "orb" });
+    const next = visit();
+    const messages: string[] = [];
+    next.onStatus = (message): void => void messages.push(message);
+    next.animateIdle = true;
+    const draw = vi.spyOn(next.renderer, "render");
+    next.start();
+    try {
+      await vi.waitFor(() => expect(messages).toEqual([expect.stringContaining('scene "orb"')]), 5000);
+      next.settings.scene = "nebula";
+      next.applyScene();
+      await vi.waitFor(() => expect(draw.mock.results.some((r) => r.type === "return")).toBe(true), 5000);
+      expect(messages).toHaveLength(1);
+    } finally {
+      next.exporting = true;
+    }
   });
 });
 

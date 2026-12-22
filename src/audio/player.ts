@@ -1,7 +1,6 @@
 /** Plays a decoded AudioBuffer and reports the song position that is audible right now. */
 export class Player {
-  readonly ctx: AudioContext;
-  readonly output: GainNode;
+  private audio: { ctx: AudioContext; output: GainNode } | null = null;
   buffer: AudioBuffer | null = null;
   private source: AudioBufferSourceNode | null = null;
   /** ctx.currentTime at which song position 0 would have played. */
@@ -10,10 +9,23 @@ export class Player {
   playing = false;
   onEnded: (() => void) | null = null;
 
-  constructor() {
-    this.ctx = new AudioContext({ latencyHint: "playback" });
-    this.output = this.ctx.createGain();
-    this.output.connect(this.ctx.destination);
+  /** Opened on first use: starting the audio device holds up the page, and a visitor may never play anything. */
+  private open(): { ctx: AudioContext; output: GainNode } {
+    if (!this.audio) {
+      const ctx = new AudioContext({ latencyHint: "playback" });
+      const output = ctx.createGain();
+      output.connect(ctx.destination);
+      this.audio = { ctx, output };
+    }
+    return this.audio;
+  }
+
+  get ctx(): AudioContext {
+    return this.open().ctx;
+  }
+
+  get output(): GainNode {
+    return this.open().output;
   }
 
   async decode(data: ArrayBuffer): Promise<AudioBuffer> {

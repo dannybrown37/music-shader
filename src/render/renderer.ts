@@ -124,7 +124,7 @@ export class Renderer {
     if (frame) this.uploadImage(this.videoTexture, frame, false);
   }
 
-  /** Compiles on first use; throws ShaderError with line context if the scene doesn't compile. */
+  /** Starts compiling on first use. */
   private programFor(def: SceneDef): Program {
     let program = this.scenePrograms.get(def.id);
     if (!program) {
@@ -134,19 +134,27 @@ export class Renderer {
     return program;
   }
 
+  /**
+   * Throws ShaderError, keeping the old scene, if the new one doesn't compile. The very first scene isn't waited for,
+   * so the page can start: the first draw reports that one.
+   */
   setScene(def: SceneDef): void {
-    this.scene = this.programFor(def);
+    const program = this.programFor(def);
+    if (this.scene) program.check();
+    this.scene = program;
     this.exposureKey = def.exposureKey;
   }
 
   /** Compile ahead of time so an automatic scene change doesn't stall mid-song. */
   precompile(defs: SceneDef[]): void {
-    for (const d of defs) this.programFor(d);
+    const programs = defs.map((d) => this.programFor(d));
+    for (const p of programs) p.check();
   }
 
   /** Swaps in freshly edited shader source. Compiles first, so a broken edit leaves the old program in place. */
   reloadScene(def: SceneDef): void {
     const fresh = new Program(this.gl, `${common}\n#line 1\n${def.source}`, `scene "${def.id}"`);
+    fresh.check();
     const old = this.scenePrograms.get(def.id);
     this.scenePrograms.set(def.id, fresh);
     if (old) {

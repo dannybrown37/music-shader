@@ -17,18 +17,17 @@ export class ShaderError extends Error {
   }
 }
 
-function compile(gl: WebGL2RenderingContext, type: number, source: string, label: string): WebGLShader {
+interface Stage {
+  shader: WebGLShader;
+  label: string;
+}
+
+function startCompile(gl: WebGL2RenderingContext, type: number, source: string, label: string): Stage {
   const shader = gl.createShader(type);
   if (!shader) throw new ShaderError(`${label}: could not create shader`);
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    // Scene sources start with `#line 1`, so reported line numbers match the scene's .glsl file.
-    const log = gl.getShaderInfoLog(shader) ?? "";
-    gl.deleteShader(shader);
-    throw new ShaderError(`${label}: ${log}`);
-  }
-  return shader;
+  return { shader, label };
 }
 
 interface UniformInfo {
@@ -38,20 +37,41 @@ interface UniformInfo {
   unit: number;
 }
 
+/** Compiling starts at once, off this thread; only the first use waits for it, and throws ShaderError if it failed. */
 export class Program {
   readonly gl: WebGL2RenderingContext;
   readonly program: WebGLProgram;
-  readonly uniforms = new Map<string, UniformInfo>();
+  private readonly label: string;
+  private readonly stages: Stage[];
+  private found: Map<string, UniformInfo> | null = null;
 
   constructor(gl: WebGL2RenderingContext, fragmentSource: string, label: string) {
     this.gl = gl;
-    const program = gl.createProgram();
-    gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, FULLSCREEN_VS, `${label} (vertex)`));
-    gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, fragmentSource, label));
-    gl.bindAttribLocation(program, 0, "aPos");
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new ShaderError(`${label}: link failed: ${gl.getProgramInfoLog(program)}`);
-    this.program = program;
+    this.label = label;
+    this.program = gl.createProgram();
+    this.stages = [
+      startCompile(gl, gl.VERTEX_SHADER, FULLSCREEN_VS, `${label} (vertex)`),
+      startCompile(gl, gl.FRAGMENT_SHADER, fragmentSource, label),
+    ];
+    for (const { shader } of this.stages) gl.attachShader(this.program, shader);
+    gl.bindAttribLocation(this.program, 0, "aPos");
+    gl.linkProgram(this.program);
+  }
+
+  private get uniforms(): Map<string, UniformInfo> {
+    this.found ??= this.finish();
+    return this.found;
+  }
+
+  private finish(): Map<string, UniformInfo> {
+    const { gl, program, label } = this;
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      // Scene sources start with `#line 1`, so reported line numbers match the scene's .glsl file.
+      const broken = this.stages.find(({ shader }) => !gl.getShaderParameter(shader, gl.COMPILE_STATUS));
+      if (broken) throw new ShaderError(`${broken.label}: ${gl.getShaderInfoLog(broken.shader) ?? ""}`);
+      throw new ShaderError(`${label}: link failed: ${gl.getProgramInfoLog(program)}`);
+    }
+    const uniforms = new Map<string, UniformInfo>();
     let unit = 0;
     const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number;
     for (let i = 0; i < count; i++) {
@@ -61,11 +81,18 @@ export class Program {
       const location = gl.getUniformLocation(program, info.name);
       if (!location) continue;
       const isSampler = info.type === gl.SAMPLER_2D;
-      this.uniforms.set(name, { location, type: info.type, size: info.size, unit: isSampler ? unit++ : -1 });
+      uniforms.set(name, { location, type: info.type, size: info.size, unit: isSampler ? unit++ : -1 });
     }
+    return uniforms;
+  }
+
+  /** Waits for the compiler; throws ShaderError if the source is broken. */
+  check(): void {
+    void this.uniforms;
   }
 
   use(): void {
+    this.check();
     this.gl.useProgram(this.program);
   }
 

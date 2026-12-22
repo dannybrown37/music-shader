@@ -50,7 +50,7 @@ src/
     test-signals.ts    synthetic kick/snare/hat/pad generators for tests
   audio/               Web Audio: player, analysis worker, capture worklet, library
   render/
-    gl.ts              WebGL2 helpers (programs with auto-typed uniforms, targets)
+    gl.ts              WebGL2 helpers (programs with auto-typed uniforms, compiled ahead and checked on first use; targets)
     renderer.ts        the pass pipeline above
     reactivity.ts      Features + Settings → uniforms (the "mapping layer")
     schedule.ts        Auto VJ: section/downbeat/drop schedule → scene at t
@@ -79,7 +79,7 @@ src/
                        test-song.ts the generated song, test-global-setup.ts serves it as the music library
 tools/                 Node CLIs: analyze.ts (plots), shot.ts (headless stills/export), smoke.ts (every
                        scene compiles; CI), chrome.ts (shared headless Chrome driver), palettes.ts
-.github/workflows/     ci.yml (check + build + smoke), lighthouse.yml (PRs: Lighthouse floor of 95 on the build), pages.yml (deploy to GitHub Pages)
+.github/workflows/     ci.yml (check + build + smoke), lighthouse.yml (PRs: Lighthouse floors on the build), pages.yml (deploy to GitHub Pages)
 ```
 
 ## Audio analysis (offline)
