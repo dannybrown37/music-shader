@@ -2,6 +2,7 @@
 // 3 mobile runs after one warm-up, exits 1 if a gated category is under its floor in FLOORS.
 // Node built-ins only, so another static site can copy this file and .github/workflows/lighthouse.yml.
 // LIGHTHOUSE, RUNS and the flags match lighthouse() in dannybrown37/gather.py: change both together.
+// --enable-unsafe-swiftshader is only here: Chrome 159 has no WebGL without a GPU otherwise, and the page is then just an error.
 import { execFile } from "node:child_process";
 import {
   appendFileSync,
@@ -227,7 +228,7 @@ async function runLighthouse(url: string): Promise<Report | null> {
         "--output=json",
         `--output-path=${out}`,
         "--quiet",
-        "--chrome-flags=--headless=new --no-sandbox",
+        "--chrome-flags=--headless=new --no-sandbox --enable-unsafe-swiftshader",
       ],
       {
         cwd: tmp,
