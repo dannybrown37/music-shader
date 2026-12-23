@@ -23,6 +23,8 @@ Browser music visualizer: TypeScript + raw WebGL2 + Vite. See README.md, ARCHITE
 
 ## Conventions
 
+- Two TypeScripts: `tsc` is TypeScript 7 (`@typescript/native`); `typescript` is an alias of TypeScript 6, only for typescript-eslint, which needs its API.
+  Drop the alias once typescript-eslint accepts `typescript` 7.
 - Imports use explicit `.ts` extensions (Node runs tools/*.ts with type stripping; no enums or parameter properties).
 - `src/analysis/` must stay DOM-free: it runs in Node tests and in a Web Worker.
 - Offline and live analysis share detector constants via `src/analysis/bands.ts` (drums) and
